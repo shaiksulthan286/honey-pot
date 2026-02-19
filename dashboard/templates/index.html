@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Honeypot Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .stat-card h3 {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card .value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .events-container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .events-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .events-header h2 {
+            color: #333;
+        }
+        
+        .refresh-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .refresh-btn:hover {
+            background: #5568d3;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th {
+            background: #f5f5f5;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #ddd;
+        }
+        
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        tr:hover {
+            background: #f9f9f9;
+        }
+        
+        .ip-address {
+            font-family: monospace;
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .timestamp {
+            color: #666;
+            font-size: 13px;
+        }
+        
+        .payload {
+            font-family: monospace;
+            font-size: 12px;
+            color: #555;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🪵 Honeypot Dashboard</h1>
+            <p style="color: #666;">LAB-ONLY / EDUCATIONAL USE</p>
+        </header>
+        
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <h3>Total Events</h3>
+                <div class="value" id="total-events">-</div>
+            </div>
+            <div class="stat-card">
+                <h3>Unique IPs</h3>
+                <div class="value" id="unique-ips">-</div>
+            </div>
+            <div class="stat-card">
+                <h3>Recent Activity</h3>
+                <div class="value" id="recent-activity">-</div>
+            </div>
+        </div>
+        
+        <div class="events-container">
+            <div class="events-header">
+                <h2>Recent Events</h2>
+                <button class="refresh-btn" onclick="loadData()">Refresh</button>
+            </div>
+            <div id="events-table">
+                <div class="loading">Loading events...</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function formatTimestamp(timestamp) {
+            const date = new Date(timestamp * 1000);
+            return date.toLocaleString();
+        }
+        
+        function loadStats() {
+            fetch('/api/stats')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('total-events').textContent = data.total_events;
+                    document.getElementById('unique-ips').textContent = data.unique_ips;
+                    document.getElementById('recent-activity').textContent = data.recent_activity;
+                })
+                .catch(error => console.error('Error loading stats:', error));
+        }
+        
+        function loadEvents() {
+            fetch('/api/events')
+                .then(response => response.json())
+                .then(events => {
+                    const tableDiv = document.getElementById('events-table');
+                    
+                    if (events.length === 0) {
+                        tableDiv.innerHTML = '<div class="empty">No events yet. Waiting for connections...</div>';
+                        return;
+                    }
+                    
+                    let html = '<table><thead><tr><th>ID</th><th>IP Address</th><th>Timestamp</th><th>Protocol</th><th>Payload</th></tr></thead><tbody>';
+                    
+                    events.forEach(event => {
+                        html += `<tr>
+                            <td>${event.id}</td>
+                            <td class="ip-address">${event.ip}</td>
+                            <td class="timestamp">${formatTimestamp(event.timestamp)}</td>
+                            <td>${event.protocol}</td>
+                            <td class="payload">${event.payload || '(empty)'}</td>
+                        </tr>`;
+                    });
+                    
+                    html += '</tbody></table>';
+                    tableDiv.innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Error loading events:', error);
+                    document.getElementById('events-table').innerHTML = 
+                        '<div class="empty">Error loading events. Make sure the honeypot is running.</div>';
+                });
+        }
+        
+        function loadData() {
+            loadStats();
+            loadEvents();
+        }
+        
+        // Load data on page load
+        loadData();
+        
+        // Auto-refresh every 5 seconds
+        setInterval(loadData, 5000);
+    </script>
+</body>
+</html>
